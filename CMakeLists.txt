@@ -6,4 +6,50 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
+include(FetchContent)
+
+FetchContent_Declare(
+    lua
+    URL https://www.lua.org/ftp/lua-5.4.9.tar.gz
+    URL_HASH SHA256=2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6
+)
+
+FetchContent_MakeAvailable(lua)
+
+file(GLOB LUA_SOURCES "${lua_SOURCE_DIR}/src/*.c")
+
+list(FILTER LUA_SOURCES EXCLUDE REGEX "/(lua|luac|onelua)[.]c$")
+
+add_library(lua_runtime STATIC ${LUA_SOURCES})
+
+target_include_directories(lua_runtime PUBLIC
+    "${lua_SOURCE_DIR}/src"
+)
+
+if(NOT WIN32)
+    target_link_libraries(lua_runtime PUBLIC m)
+endif()
+
+set(SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/scripts/game.lua")
+
+set_property(DIRECTORY APPEND PROPERTY
+    CMAKE_CONFIGURE_DEPENDS "${SCRIPT}"
+)
+
+file(READ "${SCRIPT}" SCRIPT_HEX HEX)
+
+string(REGEX REPLACE "([0-9a-f][0-9a-f])"
+    "0x\\1," SCRIPT_BYTES "${SCRIPT_HEX}"
+)
+
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/game_script.h"
+    "static const unsigned char game_script[] = {${SCRIPT_BYTES}};\n"
+)
+
 add_executable(sweet_dream_land src/main.c)
+
+target_include_directories(sweet_dream_land PRIVATE
+    "${CMAKE_CURRENT_BINARY_DIR}"
+)
+
+target_link_libraries(sweet_dream_land PRIVATE lua_runtime)
