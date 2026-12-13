@@ -4,7 +4,11 @@ project(SweetDreamLand LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
-set(CMAKE_C_EXTENSIONS OFF)
+if(EMSCRIPTEN)
+    set(CMAKE_C_EXTENSIONS ON)
+else()
+    set(CMAKE_C_EXTENSIONS OFF)
+endif()
 
 include(FetchContent)
 
@@ -80,3 +84,10 @@ target_include_directories(sweet_dream_land PRIVATE
 target_link_libraries(sweet_dream_land PRIVATE
     SDL3::SDL3
 )
+
+# WebAssembly build
+if(EMSCRIPTEN)
+    set_target_properties(sweet_dream_land PROPERTIES
+        SUFFIX ".html"
+    )
+endif()
