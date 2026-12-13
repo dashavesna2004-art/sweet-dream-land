@@ -9,6 +9,42 @@
 static SDL_Window *window = NULL;
 static SDL_Renderer *renderer = NULL;
 
+static float player_x = 80;
+static float player_y = 360;
+static Uint64 previous_time = 0;
+
+static void rectangle(float x, float y,
+                      float w, float h,
+                      Uint8 r, Uint8 g, Uint8 b)
+{
+    SDL_FRect rect = {x, y, w, h};
+
+    SDL_SetRenderDrawColor(renderer, r, g, b, 255);
+    SDL_RenderFillRect(renderer, &rect);
+}
+
+static void ellipse(float x, float y,
+                    int rx, int ry,
+                    Uint8 r, Uint8 g, Uint8 b)
+{
+    SDL_SetRenderDrawColor(renderer, r, g, b, 255);
+
+    for (int dy = -ry; dy <= ry; dy++) {
+        int dx = rx;
+
+        while (dx > 0 &&
+               dx * dx * ry * ry +
+               dy * dy * rx * rx >
+               rx * rx * ry * ry) {
+            dx--;
+        }
+
+        SDL_RenderLine(renderer,
+                       x - dx, y + dy,
+                       x + dx, y + dy);
+    }
+}
+
 bool platform_open(void)
 {
     if (!SDL_Init(SDL_INIT_VIDEO))
@@ -22,23 +58,65 @@ bool platform_open(void)
 
     SDL_SetRenderVSync(renderer, 1);
 
+    previous_time = SDL_GetTicks();
+
     return true;
 }
 
-bool platform_draw(void)
+bool platform_draw(float x, float y)
 {
-    SDL_FRect ground = {0, 400, 800, 80};
-
     SDL_SetRenderDrawColor(renderer, 255, 220, 235, 255);
     SDL_RenderClear(renderer);
 
-    SDL_SetRenderDrawColor(renderer, 167, 216, 173, 255);
-    SDL_RenderFillRect(renderer, &ground);
+    /* Clouds */
+    for (int i = 0; i < 4; i++) {
+        float cx = 100.0f + i * 200.0f;
+
+        ellipse(cx, 85, 35, 18, 255, 248, 252);
+        ellipse(cx - 24, 93, 24, 14, 255, 248, 252);
+        ellipse(cx + 25, 93, 24, 14, 255, 248, 252);
+    }
+
+    /* Ground */
+    rectangle(0, 400, 800, 80, 167, 216, 173);
+    rectangle(0, 400, 800, 8, 119, 186, 139);
+
+    /* Flowers */
+    for (int i = 0; i < 10; i++) {
+        float fx = 35.0f + i * 80.0f;
+
+        rectangle(fx, 422, 3, 15, 91, 157, 111);
+        ellipse(fx + 1, 420, 7, 7, 249, 156, 195);
+        ellipse(fx + 1, 420, 3, 3, 255, 232, 133);
+    }
+
+    /* Player feet */
+    ellipse(x + 10, y + 34, 9, 6, 215, 91, 147);
+    ellipse(x + 30, y + 34, 9, 6, 215, 91, 147);
+
+    /* Player body */
+    ellipse(x + 20, y + 19, 19, 18, 201, 111, 160);
+    ellipse(x + 20, y + 18, 17, 16, 249, 166, 207);
+
+    /* Eyes */
+    ellipse(x + 14, y + 14, 3, 6, 66, 42, 68);
+    ellipse(x + 26, y + 14, 3, 6, 66, 42, 68);
+
+    ellipse(x + 14, y + 12, 1, 2, 255, 255, 255);
+    ellipse(x + 26, y + 12, 1, 2, 255, 255, 255);
+
+    /* Cheeks and mouth */
+    ellipse(x + 8, y + 23, 4, 2, 235, 105, 156);
+    ellipse(x + 32, y + 23, 4, 2, 235, 105, 156);
+    ellipse(x + 20, y + 24, 3, 2, 133, 65, 103);
 
     SDL_SetRenderDrawColor(renderer, 125, 75, 120, 255);
-    SDL_RenderDebugText(renderer, 320, 100, "SWEET DREAM LAND");
-    SDL_RenderDebugText(renderer, 280, 130, "C + Lua + SDL3");
-    SDL_RenderDebugText(renderer, 280, 160, "Platform test");
+
+    SDL_RenderDebugText(renderer, 20, 20,
+                        "SWEET DREAM LAND");
+
+    SDL_RenderDebugText(renderer, 20, 455,
+                        "LEFT / RIGHT - MOVE    SPACE - JUMP / GLIDE");
 
     return SDL_RenderPresent(renderer);
 }
@@ -54,13 +132,14 @@ void platform_close(void)
     SDL_Quit();
 }
 
-SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
+SDL_AppResult SDL_AppInit(void **appstate,
+                          int argc, char **argv)
 {
     (void)appstate;
     (void)argc;
     (void)argv;
 
-    if (core_check() != 0)
+    if (!core_init())
         return SDL_APP_FAILURE;
 
     if (!platform_open()) {
@@ -75,7 +154,28 @@ SDL_AppResult SDL_AppIterate(void *appstate)
 {
     (void)appstate;
 
-    return platform_draw()
+    Uint64 now = SDL_GetTicks();
+
+    double dt = (double)(now - previous_time) / 1000.0;
+
+    previous_time = now;
+
+    const bool *keys = SDL_GetKeyboardState(NULL);
+
+    bool left = keys[SDL_SCANCODE_LEFT] ||
+                keys[SDL_SCANCODE_A];
+
+    bool right = keys[SDL_SCANCODE_RIGHT] ||
+                 keys[SDL_SCANCODE_D];
+
+    bool jump = keys[SDL_SCANCODE_SPACE] ||
+                keys[SDL_SCANCODE_UP];
+
+    if (!core_update(dt, left, right, jump,
+                     &player_x, &player_y))
+        return SDL_APP_FAILURE;
+
+    return platform_draw(player_x, player_y)
         ? SDL_APP_CONTINUE
         : SDL_APP_FAILURE;
 }
@@ -99,5 +199,6 @@ void SDL_AppQuit(void *appstate, SDL_AppResult result)
     (void)appstate;
     (void)result;
 
+    core_shutdown();
     platform_close();
 }

@@ -4,7 +4,7 @@
 #include <stdbool.h>
 
 bool platform_open(void);
-bool platform_draw(void);
+bool platform_draw(float x, float y);
 void platform_close(void);
 
 #endif

@@ -1,51 +1,82 @@
 #include <stdio.h>
 #include <limits.h>
-#include <stdint.h>
 
 #include "lua.h"
 #include "lauxlib.h"
 #include "lualib.h"
+
+#include "core.h"
 #include "game_script.h"
 
-int core_check(void)
+static lua_State *L = NULL;
+
+bool core_init(void)
 {
     printf("Sweet Dream Land\n");
     printf("Pointer width: %zu bits\n",
            sizeof(void *) * CHAR_BIT);
 
-    lua_State *L = luaL_newstate();
+    L = luaL_newstate();
 
-    if (L == NULL) {
-        fprintf(stderr, "Lua initialization failed\n");
-        return 1;
-    }
+    if (L == NULL)
+        return false;
 
     luaL_openlibs(L);
 
-    if (luaL_loadbuffer(L, (const char *)game_script,
-        sizeof(game_script), "game.lua") != LUA_OK ||
+    if (luaL_loadbuffer(L,
+        (const char *)game_script,
+        sizeof(game_script),
+        "game.lua") != LUA_OK ||
         lua_pcall(L, 0, 0, 0) != LUA_OK) {
-        fprintf(stderr, "%s\n", lua_tostring(L, -1));
-        lua_close(L);
-        return 1;
-    }
 
-    lua_getglobal(L, "calculate_score");
-    lua_pushinteger(L, 3);
-
-    if (lua_pcall(L, 1, 1, 0) != LUA_OK) {
         fprintf(stderr, "%s\n", lua_tostring(L, -1));
-        lua_close(L);
-        return 1;
+        core_shutdown();
+        return false;
     }
 
     printf("Lua version: %s\n", LUA_VERSION);
-    printf("Stars: 3\n");
-    printf("Score: %d\n", (int)lua_tointeger(L, -1));
 
-    lua_pop(L, 1);
-    lua_close(L);
-
-    return 0;
+    return true;
 }
 
+bool core_update(double dt,
+                 bool left,
+                 bool right,
+                 bool jump,
+                 float *x,
+                 float *y)
+{
+    lua_getglobal(L, "game_update");
+
+    lua_pushnumber(L, dt);
+    lua_pushboolean(L, left);
+    lua_pushboolean(L, right);
+    lua_pushboolean(L, jump);
+
+    if (lua_pcall(L, 4, 2, 0) != LUA_OK) {
+        fprintf(stderr, "%s\n", lua_tostring(L, -1));
+        lua_pop(L, 1);
+        return false;
+    }
+
+    if (!lua_isnumber(L, -2) ||
+        !lua_isnumber(L, -1)) {
+        lua_pop(L, 2);
+        return false;
+    }
+
+    *x = (float)lua_tonumber(L, -2);
+    *y = (float)lua_tonumber(L, -1);
+
+    lua_pop(L, 2);
+
+    return true;
+}
+
+void core_shutdown(void)
+{
+    if (L != NULL) {
+        lua_close(L);
+        L = NULL;
+    }
+}
