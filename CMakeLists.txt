@@ -91,3 +91,33 @@ if(EMSCRIPTEN)
         SUFFIX ".html"
     )
 endif()
+
+
+# Automated tests for native platforms
+if(NOT EMSCRIPTEN)
+    enable_testing()
+
+    add_executable(game_tests
+        tests/game_tests.c
+        src/main.c
+    )
+
+    target_include_directories(game_tests PRIVATE
+        $<TARGET_PROPERTY:sweet_dream_land,INCLUDE_DIRECTORIES>
+    )
+
+    target_link_libraries(game_tests PRIVATE lua_runtime)
+
+    add_test(NAME unit_tests
+        COMMAND game_tests unit
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/game.lua"
+    )
+
+    add_test(NAME integration_tests
+        COMMAND game_tests integration
+    )
+
+    add_test(NAME property_tests
+        COMMAND game_tests property
+    )
+endif()
