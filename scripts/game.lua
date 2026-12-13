@@ -26,6 +26,44 @@ local stars = {
 }
 
 local collected_count = 0
+local lives = 3
+local invincible = 0
+local status = "playing"
+
+local enemies = {
+    {x = 330, y = 368, min_x = 300,
+     max_x = 450, vx = 65},
+
+    {x = 580, y = 368, min_x = 550,
+     max_x = 740, vx = -80}
+}
+
+for _, enemy in ipairs(enemies) do
+    enemy.start_x = enemy.x
+    enemy.start_vx = enemy.vx
+end
+
+function game_reset()
+    player.x = 80
+    player.y = GROUND - SIZE
+    player.vy = 0
+    player.grounded = true
+    player.previous_jump = false
+
+    collected_count = 0
+    lives = 3
+    invincible = 0
+    status = "playing"
+
+    for _, star in ipairs(stars) do
+        star.collected = false
+    end
+
+    for _, enemy in ipairs(enemies) do
+        enemy.x = enemy.start_x
+        enemy.vx = enemy.start_vx
+    end
+end
 
 function calculate_score(stars)
     return stars * 10
@@ -33,6 +71,15 @@ end
 
 function game_update(dt, left, right, jump)
     dt = math.max(0, math.min(dt, 0.05))
+
+    if status ~= "playing" then
+        return player.x, player.y,
+               calculate_score(collected_count),
+               stars, platforms, enemies,
+               lives, invincible, status
+    end
+
+    invincible = math.max(0, invincible - dt)
 
     local direction = 0
 
@@ -107,7 +154,44 @@ function game_update(dt, left, right, jump)
         end
     end
 
+    for _, enemy in ipairs(enemies) do
+        enemy.x = enemy.x + enemy.vx * dt
+
+        if enemy.x <= enemy.min_x then
+            enemy.x = enemy.min_x
+            enemy.vx = math.abs(enemy.vx)
+        elseif enemy.x >= enemy.max_x then
+            enemy.x = enemy.max_x
+            enemy.vx = -math.abs(enemy.vx)
+        end
+
+        local collision =
+            player.x + SIZE > enemy.x and
+            player.x < enemy.x + 32 and
+            player.y + SIZE > enemy.y and
+            player.y < enemy.y + 32
+
+        if collision and invincible <= 0 then
+            lives = lives - 1
+            invincible = 2
+
+            player.vy = -220
+            player.grounded = false
+
+            if lives <= 0 then
+                lives = 0
+                status = "lost"
+                break
+            end
+        end
+    end
+
+    if lives > 0 and collected_count == #stars then
+        status = "won"
+    end
+
     return player.x, player.y,
            calculate_score(collected_count),
-           stars, platforms
+           stars, platforms, enemies,
+           lives, invincible, status
 end

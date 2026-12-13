@@ -70,6 +70,48 @@ static void draw_star(float x, float y)
     }
 }
 
+static void draw_enemy(float x, float y)
+{
+    ellipse(x + 7, y + 7, 5, 7, 165, 126, 201);
+    ellipse(x + 25, y + 7, 5, 7, 165, 126, 201);
+
+    ellipse(x + 7, y + 28, 7, 4, 137, 101, 178);
+    ellipse(x + 25, y + 28, 7, 4, 137, 101, 178);
+
+    ellipse(x + 16, y + 18, 15, 13, 165, 126, 201);
+    ellipse(x + 16, y + 17, 13, 11, 198, 165, 226);
+
+    ellipse(x + 10, y + 15, 3, 4, 66, 42, 68);
+    ellipse(x + 22, y + 15, 3, 4, 66, 42, 68);
+
+    ellipse(x + 16, y + 23, 3, 2, 100, 65, 130);
+}
+
+static void draw_heart(float x, float y, bool active)
+{
+    static const char *pixels[] = {
+        ".XX.XX.",
+        "XXXXXXX",
+        "XXXXXXX",
+        ".XXXXX.",
+        "..XXX..",
+        "...X..."
+    };
+
+    for (int row = 0; row < 6; row++) {
+        for (int col = 0; col < 7; col++) {
+            if (pixels[row][col] == 'X') {
+                rectangle(x + col * 3,
+                          y + row * 3,
+                          3, 3,
+                          active ? 231 : 190,
+                          active ? 85 : 180,
+                          active ? 139 : 190);
+            }
+        }
+    }
+}
+
 bool platform_open(void)
 {
     if (!SDL_Init(SDL_INIT_VIDEO))
@@ -142,6 +184,17 @@ bool platform_draw(const GameState *state)
         }
     }
 
+    /* Enemies */
+    for (int i = 0; i < state->enemy_count; i++) {
+        draw_enemy(state->enemies[i].x,
+                   state->enemies[i].y);
+    }
+
+    /* Player blinking during invincibility */
+    if (state->status != GAME_PLAYING ||
+        state->invincible <= 0 ||
+        ((int)(state->invincible * 10) % 2 == 0)) {
+
     /* Player feet */
     ellipse(x + 10, y + 34, 9, 6, 215, 91, 147);
     ellipse(x + 30, y + 34, 9, 6, 215, 91, 147);
@@ -161,6 +214,13 @@ bool platform_draw(const GameState *state)
     ellipse(x + 8, y + 23, 4, 2, 235, 105, 156);
     ellipse(x + 32, y + 23, 4, 2, 235, 105, 156);
     ellipse(x + 20, y + 24, 3, 2, 133, 65, 103);
+    }
+
+    /* Health indicator */
+    for (int i = 0; i < 3; i++) {
+        draw_heart(350 + i * 30, 18,
+                   i < state->lives);
+    }
 
     SDL_SetRenderDrawColor(renderer, 125, 75, 120, 255);
 
@@ -177,6 +237,55 @@ bool platform_draw(const GameState *state)
                  state->score, state->star_count * 10);
 
     SDL_RenderDebugText(renderer, 620, 20, score_text);
+
+    /* End game screen */
+    if (state->status != GAME_PLAYING) {
+
+        rectangle(235, 155, 330, 170,
+                  189, 145, 197);
+
+        rectangle(240, 160, 320, 160,
+                  255, 248, 252);
+
+        SDL_SetRenderDrawColor(renderer,
+                              125, 75, 120, 255);
+
+        if (state->status == GAME_WON) {
+            SDL_RenderDebugText(renderer,
+                                370, 185, "YOU WIN!");
+
+            SDL_RenderDebugText(renderer,
+                                300, 220,
+                                "All stars collected!");
+        } else {
+            SDL_RenderDebugText(renderer,
+                                364, 185, "GAME OVER");
+
+            SDL_RenderDebugText(renderer,
+                                312, 220,
+                                "No lives remaining");
+        }
+
+        SDL_RenderDebugText(renderer,
+                            340, 255, score_text);
+
+        rectangle(320, 274, 160, 24,
+                  189, 145, 197);
+
+        SDL_SetRenderDrawColor(renderer,
+                              255, 255, 255, 255);
+
+        SDL_RenderDebugText(renderer,
+                            372, 282,
+                            "RESTART");
+
+        SDL_SetRenderDrawColor(renderer,
+                              125, 75, 120, 255);
+
+        SDL_RenderDebugText(renderer,
+                            296, 306,
+                            "R - RESTART / ESC - EXIT");
+    }
 
     return SDL_RenderPresent(renderer);
 }
@@ -240,6 +349,19 @@ SDL_AppResult SDL_AppIterate(void *appstate)
         : SDL_APP_FAILURE;
 }
 
+static SDL_AppResult restart_game(void)
+{
+    if (!core_reset())
+        return SDL_APP_FAILURE;
+
+    if (!core_update(0, false, false, false, &game))
+        return SDL_APP_FAILURE;
+
+    previous_time = SDL_GetTicks();
+
+    return SDL_APP_CONTINUE;
+}
+
 SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 {
     (void)appstate;
@@ -250,6 +372,40 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
     if (event->type == SDL_EVENT_KEY_DOWN &&
         event->key.key == SDLK_ESCAPE)
         return SDL_APP_SUCCESS;
+
+    if (game.status != GAME_PLAYING) {
+
+        if (event->type == SDL_EVENT_KEY_DOWN &&
+            event->key.key == SDLK_R &&
+            !event->key.repeat)
+            return restart_game();
+
+        if ((event->type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+             event->button.button == SDL_BUTTON_LEFT) ||
+             event->type == SDL_EVENT_FINGER_DOWN) {
+
+            SDL_Event converted = *event;
+
+            if (SDL_ConvertEventToRenderCoordinates(
+                renderer, &converted)) {
+
+                float x;
+                float y;
+
+                if (event->type == SDL_EVENT_FINGER_DOWN) {
+                    x = converted.tfinger.x;
+                    y = converted.tfinger.y;
+                } else {
+                    x = converted.button.x;
+                    y = converted.button.y;
+                }
+
+                if (x >= 320 && x <= 480 &&
+                    y >= 274 && y <= 298)
+                    return restart_game();
+            }
+        }
+    }
 
     return SDL_APP_CONTINUE;
 }
