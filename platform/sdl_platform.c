@@ -137,6 +137,7 @@ enum {
 };
 
 static unsigned screen_controls = 0;
+static bool show_menu = true;
 
 static const SDL_FRect control_buttons[] = {
     {20, 432, 76, 40},
@@ -255,8 +256,167 @@ static void draw_controls(void)
         235, 444, "KEYBOARD / MOUSE / TOUCH");
 }
 
+static void menu_text(const char *text, float y,
+                      float scale, Uint8 r,
+                      Uint8 g, Uint8 b)
+{
+    float x = (800.0f -
+        SDL_strlen(text) * 8.0f * scale) / 2.0f;
+
+    SDL_SetRenderScale(renderer, scale, scale);
+    SDL_SetRenderDrawColor(renderer, r, g, b, 255);
+
+    SDL_RenderDebugText(renderer,
+                        x / scale, y / scale, text);
+
+    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+}
+
+static void menu_cloud(float x, float y)
+{
+    rectangle(x + 16, y, 56, 12, 255, 249, 253);
+    rectangle(x + 4, y + 12, 84, 16, 255, 249, 253);
+    rectangle(x + 16, y + 28, 60, 8, 255, 249, 253);
+}
+
+static void menu_sparkle(float x, float y)
+{
+    rectangle(x + 6, y, 6, 18, 255, 211, 105);
+    rectangle(x, y + 6, 18, 6, 255, 211, 105);
+}
+
+static bool draw_menu(void)
+{
+    rectangle(0, 0, 800, 480, 255, 219, 235);
+    rectangle(0, 380, 800, 100, 177, 218, 183);
+    rectangle(0, 380, 800, 8, 137, 190, 149);
+
+    menu_cloud(35, 40);
+    menu_cloud(650, 65);
+    menu_cloud(75, 295);
+    menu_cloud(620, 310);
+
+    menu_sparkle(85, 145);
+    menu_sparkle(690, 170);
+    menu_sparkle(125, 225);
+    menu_sparkle(655, 245);
+    menu_sparkle(390, 35);
+
+    rectangle(164, 84, 480, 290, 207, 159, 200);
+    rectangle(156, 76, 480, 290, 167, 112, 165);
+    rectangle(160, 80, 472, 282, 255, 246, 252);
+
+    menu_text("SWEET DREAM", 103, 4,
+              164, 91, 145);
+
+    menu_text("L A N D", 145, 3,
+              184, 116, 172);
+
+    menu_text("A little star adventure", 190, 2,
+              125, 75, 120);
+
+    rectangle(280, 228, 240, 56, 145, 93, 150);
+    rectangle(284, 232, 232, 48, 190, 140, 199);
+
+    menu_text("PLAY", 244, 3, 255, 255, 255);
+
+    menu_text("ENTER or click PLAY", 300, 2,
+              125, 75, 120);
+
+    menu_text("Collect 6 stars and avoid enemies!", 338, 1,
+              125, 75, 120);
+
+    menu_text("ARROWS / A D - MOVE", 402, 2,
+              79, 116, 89);
+
+    menu_text("SPACE - JUMP / GLIDE", 426, 2,
+              79, 116, 89);
+
+    menu_text("KEYBOARD / MOUSE / TOUCH", 458, 1,
+              79, 116, 89);
+
+    return SDL_RenderPresent(renderer);
+}
+
+static void landscape_hill(float cx, int width,
+                           int height, Uint8 r,
+                           Uint8 g, Uint8 b)
+{
+    for (int i = 0; i < height; i += 4) {
+        float t = (float)(i + 1) / height;
+        float half = width * 0.5f *
+                     (2.0f * t - t * t);
+
+        rectangle(cx - half,
+                  400 - height + i,
+                  half * 2, 4, r, g, b);
+    }
+}
+
+static void candy_tree(float x, float y)
+{
+    rectangle(x - 5, y + 34, 10, 48,
+              189, 154, 168);
+
+    rectangle(x - 20, y, 40, 12,
+              237, 177, 205);
+
+    rectangle(x - 34, y + 12, 68, 28,
+              242, 188, 214);
+
+    rectangle(x - 24, y + 40, 48, 12,
+              228, 163, 199);
+
+    rectangle(x - 20, y + 15, 8, 8,
+              255, 224, 238);
+
+    rectangle(x + 13, y + 29, 6, 6,
+              255, 224, 238);
+}
+
+static void draw_scenery(void)
+{
+    landscape_hill(100, 320, 155,
+                   231, 207, 235);
+
+    landscape_hill(435, 400, 175,
+                   232, 210, 239);
+
+    landscape_hill(750, 300, 135,
+                   228, 202, 232);
+
+    landscape_hill(230, 340, 80,
+                   202, 225, 209);
+
+    landscape_hill(620, 420, 95,
+                   197, 221, 204);
+
+    candy_tree(50, 318);
+    candy_tree(365, 318);
+    candy_tree(785, 318);
+
+    for (int i = 0; i < 12; ++i) {
+        float x = 25 + i * 68;
+        float y = 410 + (i % 3) * 5;
+
+        rectangle(x, y, 5, 5,
+                  250, 229, 160);
+
+        rectangle(x + 6, y + 5, 4, 4,
+                  245, 204, 222);
+    }
+
+    rectangle(0, 426, 800, 3,
+              143, 191, 157);
+
+    rectangle(0, 476, 800, 4,
+              143, 191, 157);
+}
+
 bool platform_draw(const GameState *state)
 {
+    if (show_menu)
+        return draw_menu();
     float x = state->x;
     float y = state->y;
     SDL_SetRenderDrawColor(renderer, 255, 220, 235, 255);
@@ -285,6 +445,8 @@ bool platform_draw(const GameState *state)
     }
 
     /* Floating platforms */
+    draw_scenery();
+
     for (int i = 0; i < state->platform_count; i++) {
         const GamePlatform *p = &state->platforms[i];
 
@@ -394,22 +556,29 @@ bool platform_draw(const GameState *state)
         SDL_RenderDebugText(renderer,
                             340, 255, score_text);
 
-        rectangle(320, 274, 160, 24,
+        rectangle(270, 274, 125, 24,
+                  189, 145, 197);
+
+        rectangle(405, 274, 125, 24,
                   189, 145, 197);
 
         SDL_SetRenderDrawColor(renderer,
                               255, 255, 255, 255);
 
         SDL_RenderDebugText(renderer,
-                            372, 282,
+                            304, 282,
                             "RESTART");
+
+        SDL_RenderDebugText(renderer,
+                            451, 282,
+                            "MENU");
 
         SDL_SetRenderDrawColor(renderer,
                               125, 75, 120, 255);
 
         SDL_RenderDebugText(renderer,
                             296, 306,
-                            "R - RESTART / ESC - EXIT");
+                            "R - RESTART / M - MENU");
     }
 
     return SDL_RenderPresent(renderer);
@@ -465,6 +634,11 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     bool jump = keys[SDL_SCANCODE_SPACE] ||
                 keys[SDL_SCANCODE_UP];
 
+    if (show_menu)
+        return platform_draw(&game)
+            ? SDL_APP_CONTINUE
+            : SDL_APP_FAILURE;
+
     screen_controls = read_screen_controls();
 
     if (left)
@@ -510,7 +684,58 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
         event->key.key == SDLK_ESCAPE)
         return SDL_APP_SUCCESS;
 
+    if (show_menu) {
+
+        bool start = false;
+
+        if (event->type == SDL_EVENT_KEY_DOWN &&
+            event->key.key == SDLK_RETURN &&
+            !event->key.repeat)
+            start = true;
+
+        if ((event->type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+             event->button.button == SDL_BUTTON_LEFT) ||
+             event->type == SDL_EVENT_FINGER_DOWN) {
+
+            SDL_Event converted = *event;
+
+            if (SDL_ConvertEventToRenderCoordinates(
+                renderer, &converted)) {
+
+                float x;
+                float y;
+
+                if (event->type == SDL_EVENT_FINGER_DOWN) {
+                    x = converted.tfinger.x;
+                    y = converted.tfinger.y;
+                } else {
+                    x = converted.button.x;
+                    y = converted.button.y;
+                }
+
+                if (x >= 280 && x <= 520 &&
+                    y >= 228 && y <= 284)
+                    start = true;
+            }
+        }
+
+        if (start) {
+            show_menu = false;
+            return restart_game();
+        }
+
+        return SDL_APP_CONTINUE;
+    }
+
     if (game.status != GAME_PLAYING) {
+
+        if (event->type == SDL_EVENT_KEY_DOWN &&
+            event->key.key == SDLK_M &&
+            !event->key.repeat) {
+            show_menu = true;
+            screen_controls = 0;
+            return SDL_APP_CONTINUE;
+        }
 
         if (event->type == SDL_EVENT_KEY_DOWN &&
             event->key.key == SDLK_R &&
@@ -537,9 +762,17 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
                     y = converted.button.y;
                 }
 
-                if (x >= 320 && x <= 480 &&
-                    y >= 274 && y <= 298)
-                    return restart_game();
+                if (y >= 274 && y <= 298) {
+
+                    if (x >= 270 && x <= 395)
+                        return restart_game();
+
+                    if (x >= 405 && x <= 530) {
+                        show_menu = true;
+                        screen_controls = 0;
+                        return SDL_APP_CONTINUE;
+                    }
+                }
             }
         }
     }
