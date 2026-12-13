@@ -9,8 +9,7 @@
 static SDL_Window *window = NULL;
 static SDL_Renderer *renderer = NULL;
 
-static float player_x = 80;
-static float player_y = 360;
+static GameState game = {0};
 static Uint64 previous_time = 0;
 
 static void rectangle(float x, float y,
@@ -45,6 +44,32 @@ static void ellipse(float x, float y,
     }
 }
 
+static void draw_star(float x, float y)
+{
+    static const char *pixels[] = {
+        ".....X.....",
+        "....XXX....",
+        "....XXX....",
+        "XXXXXXXXXXX",
+        ".XXXXXXXXX.",
+        "..XXXXXXX..",
+        "...XXXXX...",
+        "..XXXXXXX..",
+        "..XXX.XXX..",
+        ".XX.....XX."
+    };
+
+    for (int row = 0; row < 10; row++) {
+        for (int col = 0; col < 11; col++) {
+            if (pixels[row][col] == 'X') {
+                rectangle(x - 11 + col * 2,
+                          y - 10 + row * 2,
+                          2, 2, 255, 205, 55);
+            }
+        }
+    }
+}
+
 bool platform_open(void)
 {
     if (!SDL_Init(SDL_INIT_VIDEO))
@@ -63,8 +88,10 @@ bool platform_open(void)
     return true;
 }
 
-bool platform_draw(float x, float y)
+bool platform_draw(const GameState *state)
 {
+    float x = state->x;
+    float y = state->y;
     SDL_SetRenderDrawColor(renderer, 255, 220, 235, 255);
     SDL_RenderClear(renderer);
 
@@ -88,6 +115,14 @@ bool platform_draw(float x, float y)
         rectangle(fx, 422, 3, 15, 91, 157, 111);
         ellipse(fx + 1, 420, 7, 7, 249, 156, 195);
         ellipse(fx + 1, 420, 3, 3, 255, 232, 133);
+    }
+
+    /* Collectible stars */
+    for (int i = 0; i < state->star_count; i++) {
+        if (!state->stars[i].collected) {
+            draw_star(state->stars[i].x,
+                      state->stars[i].y);
+        }
     }
 
     /* Player feet */
@@ -117,6 +152,14 @@ bool platform_draw(float x, float y)
 
     SDL_RenderDebugText(renderer, 20, 455,
                         "LEFT / RIGHT - MOVE    SPACE - JUMP / GLIDE");
+
+    char score_text[64];
+
+    SDL_snprintf(score_text, sizeof(score_text),
+                 "SCORE: %d / %d",
+                 state->score, state->star_count * 10);
+
+    SDL_RenderDebugText(renderer, 620, 20, score_text);
 
     return SDL_RenderPresent(renderer);
 }
@@ -172,10 +215,10 @@ SDL_AppResult SDL_AppIterate(void *appstate)
                 keys[SDL_SCANCODE_UP];
 
     if (!core_update(dt, left, right, jump,
-                     &player_x, &player_y))
+                     &game))
         return SDL_APP_FAILURE;
 
-    return platform_draw(player_x, player_y)
+    return platform_draw(&game)
         ? SDL_APP_CONTINUE
         : SDL_APP_FAILURE;
 }

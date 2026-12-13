@@ -43,9 +43,13 @@ bool core_update(double dt,
                  bool left,
                  bool right,
                  bool jump,
-                 float *x,
-                 float *y)
+                 GameState *state)
 {
+    if (L == NULL || state == NULL)
+        return false;
+
+    int base = lua_gettop(L);
+
     lua_getglobal(L, "game_update");
 
     lua_pushnumber(L, dt);
@@ -53,22 +57,61 @@ bool core_update(double dt,
     lua_pushboolean(L, right);
     lua_pushboolean(L, jump);
 
-    if (lua_pcall(L, 4, 2, 0) != LUA_OK) {
+    if (lua_pcall(L, 4, 4, 0) != LUA_OK) {
         fprintf(stderr, "%s\n", lua_tostring(L, -1));
+        lua_settop(L, base);
+        return false;
+    }
+
+    if (!lua_isnumber(L, -4) ||
+        !lua_isnumber(L, -3) ||
+        !lua_isinteger(L, -2) ||
+        !lua_istable(L, -1)) {
+        lua_settop(L, base);
+        return false;
+    }
+
+    state->x = (float)lua_tonumber(L, -4);
+    state->y = (float)lua_tonumber(L, -3);
+    state->score = (int)lua_tointeger(L, -2);
+
+    size_t count = lua_rawlen(L, -1);
+
+    if (count > MAX_STARS) {
+        lua_settop(L, base);
+        return false;
+    }
+
+    state->star_count = (int)count;
+
+    for (int i = 0; i < state->star_count; i++) {
+
+        lua_rawgeti(L, -1, i + 1);
+
+        if (!lua_istable(L, -1)) {
+            lua_settop(L, base);
+            return false;
+        }
+
+        lua_getfield(L, -1, "x");
+        state->stars[i].x =
+            (float)lua_tonumber(L, -1);
         lua_pop(L, 1);
-        return false;
+
+        lua_getfield(L, -1, "y");
+        state->stars[i].y =
+            (float)lua_tonumber(L, -1);
+        lua_pop(L, 1);
+
+        lua_getfield(L, -1, "collected");
+        state->stars[i].collected =
+            lua_toboolean(L, -1);
+        lua_pop(L, 1);
+
+        lua_pop(L, 1);
     }
 
-    if (!lua_isnumber(L, -2) ||
-        !lua_isnumber(L, -1)) {
-        lua_pop(L, 2);
-        return false;
-    }
-
-    *x = (float)lua_tonumber(L, -2);
-    *y = (float)lua_tonumber(L, -1);
-
-    lua_pop(L, 2);
+    lua_settop(L, base);
 
     return true;
 }
