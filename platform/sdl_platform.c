@@ -117,6 +117,23 @@ bool platform_draw(const GameState *state)
         ellipse(fx + 1, 420, 3, 3, 255, 232, 133);
     }
 
+    /* Floating platforms */
+    for (int i = 0; i < state->platform_count; i++) {
+        const GamePlatform *p = &state->platforms[i];
+
+        rectangle(p->x, p->y, p->w, p->h,
+                  189, 145, 197);
+
+        rectangle(p->x, p->y, p->w, 6,
+                  119, 186, 139);
+
+        rectangle(p->x, p->y + 6, p->w, 3,
+                  167, 216, 173);
+
+        rectangle(p->x, p->y + p->h - 3,
+                  p->w, 3, 157, 111, 173);
+    }
+
     /* Collectible stars */
     for (int i = 0; i < state->star_count; i++) {
         if (!state->stars[i].collected) {

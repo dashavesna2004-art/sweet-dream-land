@@ -57,25 +57,29 @@ bool core_update(double dt,
     lua_pushboolean(L, right);
     lua_pushboolean(L, jump);
 
-    if (lua_pcall(L, 4, 4, 0) != LUA_OK) {
+    if (lua_pcall(L, 4, 5, 0) != LUA_OK) {
         fprintf(stderr, "%s\n", lua_tostring(L, -1));
         lua_settop(L, base);
         return false;
     }
 
-    if (!lua_isnumber(L, -4) ||
-        !lua_isnumber(L, -3) ||
-        !lua_isinteger(L, -2) ||
+    if (!lua_isnumber(L, -5) ||
+        !lua_isnumber(L, -4) ||
+        !lua_isinteger(L, -3) ||
+        !lua_istable(L, -2) ||
         !lua_istable(L, -1)) {
         lua_settop(L, base);
         return false;
     }
 
-    state->x = (float)lua_tonumber(L, -4);
-    state->y = (float)lua_tonumber(L, -3);
-    state->score = (int)lua_tointeger(L, -2);
+    state->x = (float)lua_tonumber(L, -5);
+    state->y = (float)lua_tonumber(L, -4);
+    state->score = (int)lua_tointeger(L, -3);
 
-    size_t count = lua_rawlen(L, -1);
+    int stars_index = lua_absindex(L, -2);
+    int platforms_index = lua_absindex(L, -1);
+
+    size_t count = lua_rawlen(L, stars_index);
 
     if (count > MAX_STARS) {
         lua_settop(L, base);
@@ -86,7 +90,7 @@ bool core_update(double dt,
 
     for (int i = 0; i < state->star_count; i++) {
 
-        lua_rawgeti(L, -1, i + 1);
+        lua_rawgeti(L, stars_index, i + 1);
 
         if (!lua_istable(L, -1)) {
             lua_settop(L, base);
@@ -106,6 +110,47 @@ bool core_update(double dt,
         lua_getfield(L, -1, "collected");
         state->stars[i].collected =
             lua_toboolean(L, -1);
+        lua_pop(L, 1);
+
+        lua_pop(L, 1);
+    }
+
+    size_t platform_count = lua_rawlen(L, platforms_index);
+
+    if (platform_count > MAX_PLATFORMS) {
+        lua_settop(L, base);
+        return false;
+    }
+
+    state->platform_count = (int)platform_count;
+
+    for (int i = 0; i < state->platform_count; i++) {
+
+        lua_rawgeti(L, platforms_index, i + 1);
+
+        if (!lua_istable(L, -1)) {
+            lua_settop(L, base);
+            return false;
+        }
+
+        lua_getfield(L, -1, "x");
+        state->platforms[i].x =
+            (float)lua_tonumber(L, -1);
+        lua_pop(L, 1);
+
+        lua_getfield(L, -1, "y");
+        state->platforms[i].y =
+            (float)lua_tonumber(L, -1);
+        lua_pop(L, 1);
+
+        lua_getfield(L, -1, "w");
+        state->platforms[i].w =
+            (float)lua_tonumber(L, -1);
+        lua_pop(L, 1);
+
+        lua_getfield(L, -1, "h");
+        state->platforms[i].h =
+            (float)lua_tonumber(L, -1);
         lua_pop(L, 1);
 
         lua_pop(L, 1);

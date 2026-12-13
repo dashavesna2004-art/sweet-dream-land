@@ -4,12 +4,20 @@
 #include <stdbool.h>
 
 #define MAX_STARS 16
+#define MAX_PLATFORMS 16
 
 typedef struct {
     float x;
     float y;
     bool collected;
-} Star;
+ } Star;
+
+typedef struct {
+    float x;
+    float y;
+    float w;
+    float h;
+} GamePlatform;
 
 typedef struct {
     float x;
@@ -17,6 +25,8 @@ typedef struct {
     int score;
     int star_count;
     Star stars[MAX_STARS];
+    int platform_count;
+    GamePlatform platforms[MAX_PLATFORMS];
 } GameState;
 
 bool core_init(void);
