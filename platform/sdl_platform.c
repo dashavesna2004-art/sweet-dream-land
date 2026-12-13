@@ -130,6 +130,131 @@ bool platform_open(void)
     return true;
 }
 
+enum {
+    INPUT_LEFT = 1,
+    INPUT_RIGHT = 2,
+    INPUT_JUMP = 4
+};
+
+static unsigned screen_controls = 0;
+
+static const SDL_FRect control_buttons[] = {
+    {20, 432, 76, 40},
+    {104, 432, 76, 40},
+    {620, 432, 160, 40}
+};
+
+static unsigned control_at(float x, float y)
+{
+    for (int i = 0; i < 3; ++i) {
+        const SDL_FRect *r = &control_buttons[i];
+
+        if (x >= r->x && x < r->x + r->w &&
+            y >= r->y && y < r->y + r->h)
+            return 1u << i;
+    }
+
+    return 0;
+}
+
+static unsigned read_screen_controls(void)
+{
+    unsigned result = 0;
+    float x, y, rx, ry;
+
+    SDL_MouseButtonFlags mouse =
+        SDL_GetMouseState(&x, &y);
+
+    if (SDL_GetMouseFocus() == window) {
+        if ((mouse & SDL_BUTTON_LMASK) &&
+            SDL_RenderCoordinatesFromWindow(
+                renderer, x, y, &rx, &ry)) {
+            result |= control_at(rx, ry);
+        }
+
+        if (mouse & SDL_BUTTON_RMASK)
+            result |= INPUT_JUMP;
+    }
+
+    int width = 0;
+    int height = 0;
+
+    if (!SDL_GetWindowSize(window, &width, &height))
+        return result;
+
+    int device_count = 0;
+
+    SDL_TouchID *devices =
+        SDL_GetTouchDevices(&device_count);
+
+    if (devices != NULL) {
+        for (int i = 0; i < device_count; ++i) {
+            int finger_count = 0;
+
+            SDL_Finger **fingers =
+                SDL_GetTouchFingers(
+                    devices[i], &finger_count);
+
+            if (fingers != NULL) {
+                for (int j = 0; j < finger_count; ++j) {
+                    x = fingers[j]->x * width;
+                    y = fingers[j]->y * height;
+
+                    if (SDL_RenderCoordinatesFromWindow(
+                        renderer, x, y, &rx, &ry)) {
+                        result |= control_at(rx, ry);
+                    }
+                }
+
+                SDL_free(fingers);
+            }
+        }
+
+        SDL_free(devices);
+    }
+
+    return result;
+}
+
+static void draw_controls(void)
+{
+    const char *labels[] = {
+        "< LEFT", "RIGHT >", "JUMP / GLIDE"
+    };
+
+    for (int i = 0; i < 3; ++i) {
+        const SDL_FRect *r = &control_buttons[i];
+
+        bool pressed =
+            (screen_controls & (1u << i)) != 0;
+
+        rectangle(r->x, r->y, r->w, r->h,
+                  125, 75, 120);
+
+        rectangle(r->x + 2, r->y + 2,
+                  r->w - 4, r->h - 4,
+                  pressed ? 145 : 190,
+                  pressed ? 95 : 145,
+                  pressed ? 160 : 200);
+
+        SDL_SetRenderDrawColor(
+            renderer, 255, 255, 255, 255);
+
+        float text_x = r->x +
+            (r->w - SDL_strlen(labels[i]) * 8) / 2;
+
+        SDL_RenderDebugText(
+            renderer, text_x, r->y + 16,
+            labels[i]);
+    }
+
+    SDL_SetRenderDrawColor(
+        renderer, 125, 75, 120, 255);
+
+    SDL_RenderDebugText(renderer,
+        235, 444, "KEYBOARD / MOUSE / TOUCH");
+}
+
 bool platform_draw(const GameState *state)
 {
     float x = state->x;
@@ -227,8 +352,8 @@ bool platform_draw(const GameState *state)
     SDL_RenderDebugText(renderer, 20, 20,
                         "SWEET DREAM LAND");
 
-    SDL_RenderDebugText(renderer, 20, 455,
-                        "LEFT / RIGHT - MOVE    SPACE - JUMP / GLIDE");
+    if (state->status == GAME_PLAYING)
+        draw_controls();
 
     char score_text[64];
 
@@ -340,7 +465,19 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     bool jump = keys[SDL_SCANCODE_SPACE] ||
                 keys[SDL_SCANCODE_UP];
 
-    if (!core_update(dt, left, right, jump,
+    screen_controls = read_screen_controls();
+
+    if (left)
+        screen_controls |= INPUT_LEFT;
+    if (right)
+        screen_controls |= INPUT_RIGHT;
+    if (jump)
+        screen_controls |= INPUT_JUMP;
+
+    if (!core_update(dt,
+                     (screen_controls & INPUT_LEFT) != 0,
+                     (screen_controls & INPUT_RIGHT) != 0,
+                     (screen_controls & INPUT_JUMP) != 0,
                      &game))
         return SDL_APP_FAILURE;
 
