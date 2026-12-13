@@ -53,3 +53,30 @@ target_include_directories(sweet_dream_land PRIVATE
 )
 
 target_link_libraries(sweet_dream_land PRIVATE lua_runtime)
+
+# SDL3 platform layer
+
+set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+set(SDL_STATIC ON CACHE BOOL "" FORCE)
+set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+
+FetchContent_Declare(
+    SDL3
+    URL https://github.com/libsdl-org/SDL/releases/download/release-3.2.22/SDL3-3.2.22.tar.gz
+)
+
+FetchContent_MakeAvailable(SDL3)
+
+target_sources(sweet_dream_land PRIVATE
+    platform/sdl_platform.c
+)
+
+target_include_directories(sweet_dream_land PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
+)
+
+target_link_libraries(sweet_dream_land PRIVATE
+    SDL3::SDL3
+)

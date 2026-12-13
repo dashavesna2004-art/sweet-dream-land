@@ -7,7 +7,7 @@
 #include "lualib.h"
 #include "game_script.h"
 
-int main(void)
+int core_check(void)
 {
     printf("Sweet Dream Land\n");
     printf("Pointer width: %zu bits\n",
@@ -48,3 +48,4 @@ int main(void)
 
     return 0;
 }
+
