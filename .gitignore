@@ -1,0 +1,11 @@
+.vs/
+.vscode/
+build/
+build-*/
+out/
+CMakeUserPresets.json
+*.exe
+*.obj
+*.o
+*.pdb
+__pycache__/
