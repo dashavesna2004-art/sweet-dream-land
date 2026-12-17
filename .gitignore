@@ -9,3 +9,7 @@ CMakeUserPresets.json
 *.o
 *.pdb
 __pycache__/
+
+# Local compiler and optional Emscripten SDK
+llvm-mingw-*.zip
+emsdk/
