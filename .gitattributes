@@ -1,0 +1,4 @@
+*.cmd text eol=crlf
+Makefile text eol=lf
+*.tar.gz binary
+*.wasm binary
